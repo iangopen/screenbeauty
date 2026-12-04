@@ -7,6 +7,8 @@ interface Star {
   z: number;
   twSpeed: number;
   twPhase: number;
+  /** Color a star flares toward at its twinkle peak: -1 warm ... 1 cool. */
+  tint: number;
 }
 
 const CRUISE = 0.12;
@@ -36,8 +38,10 @@ export default definePanel(
       s.x = rand(-1, 1);
       s.y = rand(-1, 1);
       s.z = far ? rand(0.85, 1) : rand(0.05, 1);
-      s.twSpeed = rand(1.5, 5.5);
+      // Wide spread of rates (about 0.1 to 1.2 pulses per second) so stars never pulse in sync.
+      s.twSpeed = rand(0.6, 7.5);
       s.twPhase = rand(0, TAU);
+      s.tint = rand(-1, 1);
     };
 
     const buildNebula = (): HTMLCanvasElement => {
@@ -69,7 +73,7 @@ export default definePanel(
         H = h;
         const target = clamp(Math.round((w * h) / 1400), 300, preview ? 500 : 1400);
         while (stars.length < target) {
-          const s: Star = { x: 0, y: 0, z: 1, twSpeed: 1, twPhase: 0 };
+          const s: Star = { x: 0, y: 0, z: 1, twSpeed: 1, twPhase: 0, tint: 0 };
           spawn(s, false);
           stars.push(s);
         }
@@ -118,33 +122,52 @@ export default definePanel(
           }
           const depth = 1 - s.z;
           let alpha = 0.35 + depth * 0.65;
-          const size = 0.7 + depth * depth * 2.6;
+          let size = 0.7 + depth * depth * 2.6;
+          let cr = r;
+          let cg = g;
+          let cb = 255;
+          let peak = 0;
           if (fx.twinkle) {
+            // Slow swell plus a short, sharp flash at the top of each cycle. The
+            // average brightness is above the twinkle-off level, so turning the
+            // effect on reads as livelier, never dimmer.
             const tw = 0.5 + 0.5 * Math.sin(t * s.twSpeed + s.twPhase);
-            alpha *= 0.3 + 0.7 * tw;
-            // Brief cross-shaped glint at the peak of a near star's twinkle.
-            if (tw > 0.9 && depth > 0.35 && speed < 0.6) {
-              const len = size * 5 * (tw - 0.9) * 10;
-              ctx.strokeStyle = `rgba(235,240,255,${0.5 * alpha})`;
-              ctx.lineWidth = 0.6;
-              ctx.beginPath();
-              ctx.moveTo(sx - len, sy);
-              ctx.lineTo(sx + len, sy);
-              ctx.moveTo(sx, sy - len);
-              ctx.lineTo(sx, sy + len);
-              ctx.stroke();
+            peak = tw ** 4;
+            alpha = Math.min(1, alpha * (0.75 + 0.35 * tw) + 0.7 * peak);
+            size *= 1 + 1.4 * peak;
+            // Flare toward the star's own color temperature at the peak.
+            const k = peak * Math.abs(s.tint);
+            if (s.tint < 0) {
+              cg -= 35 * k;
+              cb -= 90 * k;
+            } else {
+              cr -= 70 * k;
+              cg -= 20 * k;
             }
           }
 
           const tz = Math.min(1.2, s.z + streak);
           const tx = cx + (s.x / tz) * f;
           const ty = cy + (s.y / tz) * f;
-          ctx.strokeStyle = `rgba(${r},${g},255,${alpha})`;
+          ctx.strokeStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${alpha})`;
           ctx.lineWidth = size;
           ctx.beginPath();
           ctx.moveTo(tx, ty);
           ctx.lineTo(sx + 0.01, sy);
           ctx.stroke();
+
+          // Cross-shaped glint while a star is flashing (skipped at warp, where it would smear).
+          if (peak > 0.5 && depth > 0.2 && speed < 0.6) {
+            const len = (2 + size * 3.5) * peak;
+            ctx.strokeStyle = `rgba(${cr | 0},${cg | 0},${cb | 0},${0.8 * peak * alpha})`;
+            ctx.lineWidth = 0.7;
+            ctx.beginPath();
+            ctx.moveTo(sx - len, sy);
+            ctx.lineTo(sx + len, sy);
+            ctx.moveTo(sx, sy - len);
+            ctx.lineTo(sx, sy + len);
+            ctx.stroke();
+          }
         }
       },
     };
