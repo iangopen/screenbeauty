@@ -1,0 +1,54 @@
+/**
+ * Live counters for leak checks. Inspect `window.__ambient` in the console:
+ * `running` must be 1 while a panel is open and playing, 0 on the grid.
+ */
+export interface AmbientDebug {
+  /** requestAnimationFrame loops currently scheduled. */
+  running: number;
+  /** Panels currently mounted (including paused ones). */
+  mounted: number;
+  /** Total loop starts / stops since page load. */
+  starts: number;
+  stops: number;
+  /** Frames rendered by running loops since page load. */
+  frames: number;
+}
+
+declare global {
+  interface Window {
+    __ambient: AmbientDebug;
+  }
+}
+
+const dbg: AmbientDebug = { running: 0, mounted: 0, starts: 0, stops: 0, frames: 0 };
+window.__ambient = dbg;
+
+function log(event: string): void {
+  console.log(`[ambient] ${event} | loops running: ${dbg.running}, panels mounted: ${dbg.mounted}`);
+}
+
+export function loopStarted(): void {
+  dbg.running++;
+  dbg.starts++;
+  log('loop start');
+}
+
+export function loopStopped(): void {
+  dbg.running--;
+  dbg.stops++;
+  log('loop stop');
+}
+
+export function panelMounted(id: string): void {
+  dbg.mounted++;
+  log(`mount ${id}`);
+}
+
+export function panelUnmounted(id: string): void {
+  dbg.mounted--;
+  log(`unmount ${id}`);
+}
+
+export function frameRendered(): void {
+  dbg.frames++;
+}
