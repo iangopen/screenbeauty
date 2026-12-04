@@ -72,9 +72,20 @@ Nothing else needs to change: grid card, preview, route, toggles, shortcuts and 
 - Starfield twinkle is done. Stars swell and flash at varied rates (0.6-7.5 rad/s), grow and flare warm or cool at the peak, and nearer stars get brief cross glints. Average brightness is above twinkle-off, so turning it on reads as livelier, not dimmer. Before/after screenshots were compared.
 - GitHub Pages deploy is done. The workflow run succeeded, and https://iangopen.github.io/screenbeauty/ serves the grid with 4 previews. Every panel animates, every request returns 200 (no 404s), and the console shows no errors or logs.
 
+2026-12-04, workflow action versions are done:
+- `deploy.yml` uses checkout@v7, setup-node@v7, configure-pages@v6, upload-pages-artifact@v5 and deploy-pages@v5.
+- Each major tag was confirmed with `gh release list` / `gh api`, and its `action.yml` declares `node24`. upload-pages-artifact@v5 is a composite action that pins upload-artifact v7.0.0, which is also node24.
+- Release notes were checked for breaking changes, and none change behavior here:
+  - setup-node: auto-caching is npm-only, and `cache: npm` was already set.
+  - checkout v6: credentials go to a separate file; nothing uses them.
+  - upload-pages-artifact v4+: dotfiles are excluded; `dist/` has none.
+- Run 47308337293: build and deploy both green, 0 annotations on both jobs.
+- The live site serves the same asset hashes as before, all requests return 200, there are no console errors, and all 4 panels animate.
+- The deploy-pages@v5 log prints a Node `punycode` DeprecationWarning from its own dependencies. It is not an annotation and can't be fixed from our workflow.
+- `node-version: 22` in setup-node is the Node used to build the site, not the actions' runtime. It was left unchanged.
+
 ## Open
-- Fullscreen needs a manual check: press F and click the Fullscreen button with a real key press or click.
-- Reduced motion needs a real check: turn on the OS "reduce motion" / "show animations off" setting and confirm panels open paused. So far it has only been tested by stubbing `matchMedia`.
-- The workflow's actions (checkout@v4, setup-node@v4, configure-pages@v5, upload-pages-artifact@v3, deploy-pages@v4) target Node 20. GitHub warns they are being forced onto Node 24. Bump them when Node-24 majors are confirmed; for now this is a warning only.
+- Fullscreen needs a manual check, still awaiting Ian's confirmation: press F and click the Fullscreen button with a real key press or click.
+- Reduced motion needs a real check, still awaiting Ian's confirmation: turn on the OS "reduce motion" / "show animations off" setting and confirm panels open paused. So far it has only been tested by stubbing `matchMedia`.
 - In fullscreen, the browser takes the first Esc to exit fullscreen; a second Esc goes back to the grid.
 - Not in v1: audio-reactive panels, more panels, per-panel settings beyond on/off toggles, touch-specific controls.
