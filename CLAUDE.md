@@ -11,6 +11,7 @@ Vite + vanilla TypeScript. No framework, no backend, no accounts.
 
 Vite `base` is `/screenbeauty/` (repo name) so assets resolve on GitHub Pages.
 Deploy: `.github/workflows/deploy.yml` builds and publishes `dist/` on every push to `main`.
+Live: https://iangopen.github.io/screenbeauty/ (Pages source: GitHub Actions).
 
 ## Layout
 - `src/main.ts`: hash router, grid view, panel view (control bar, idle auto-hide, shortcuts, fullscreen, pause, reduced motion)
@@ -20,7 +21,7 @@ Deploy: `.github/workflows/deploy.yml` builds and publishes `dist/` on every pus
 - `src/lib/runner.ts`: one rAF loop per mounted panel, DPR scaling (capped at 2), resize, pause, tab-hidden stop
 - `src/lib/storage.ts`: per-panel effect toggles in localStorage, key `ambient-panels:effects:<id>`, every access in try/catch
 - `src/lib/preview.ts`: card thumbnails: mounts the panel in preview mode on an offscreen canvas, simulates ~90 frames, caches a JPEG data URL
-- `src/lib/debug.ts`: `window.__ambient` counters (`running`, `mounted`, `starts`, `stops`, `frames`) plus `[ambient]` console logs
+- `src/lib/debug.ts`: dev-only `window.__ambient` counters (`running`, `mounted`, `starts`, `stops`, `frames`) plus `[ambient]` console logs. Guarded by `import.meta.env.DEV`, so they are stripped from production builds; use `npm run dev` for leak checks. Check with `grep -E "__ambient|\[ambient\]" dist/assets/*.js` (expect no matches).
 - `src/lib/util.ts`: value noise, glow sprites, small math helpers
 
 ## Panel interface
@@ -54,20 +55,26 @@ Nothing else needs to change: grid card, preview, route, toggles, shortcuts and 
 - `prefers-reduced-motion: reduce` opens panels paused with a centered play button. Grid previews are always static.
 - The loop stops while paused or while the tab is hidden.
 
-## Verified (2026-12-04, `npm run preview` in Chrome on Windows)
+## Verified
+2026-12-04, v1, checked with `npm run preview` in Chrome on Windows:
 - `npm run build` passes with no TypeScript errors.
-- Grid lists all 4 panels with rendered previews; each panel opens, animates (canvas changes between samples), and every effect toggle visibly changes it. Twinkle is the subtlest (dimmer, varied stars plus brief glints).
-- Bar and cursor auto-hide at 3 s (visible at 2.5 s, `idle` and `cursor: none` at 3.5 s) and return on mouse move.
-- Space pauses (running loops go to 0, overlay shows) and resumes; Esc returns to the grid with 0 loops / 0 mounted; 1-3 toggle effects; keys are ignored inside a focused input.
+- The grid lists all 4 panels with previews. Each panel opens and animates, and every effect toggle visibly changes it.
+- The bar and cursor hide after 3 s and come back on mouse move.
+- Space pauses and resumes, Esc goes back, and 1-9 toggle effects. Keys are ignored inside a focused input.
 - Toggles persist across a reload.
-- 10 rounds of grid -> panel -> panel -> back -> back leave exactly 1 running loop and 1 mounted panel. An independent rAF wrapper saw 1 distinct loop callback over 4 s.
-- Reduced motion (stubbed `matchMedia`) opens paused with the play overlay.
-- No console errors on any panel with every effect flipped on and off.
-- F calls `requestFullscreen()` (and `exitFullscreen()` when already fullscreen). The browser extension's synthetic key presses carry no user activation, so Chrome rejected the actual fullscreen switch in testing; a failure now logs `[ambient] fullscreen request failed`.
+- 10 rounds of grid/panel navigation leave exactly 1 running loop and 1 mounted panel. An independent rAF wrapper agreed.
+- Reduced motion, simulated by stubbing `matchMedia`, opens paused with the play overlay.
+- No console errors on any panel.
+- F calls `requestFullscreen()`/`exitFullscreen()`. The automation's synthetic keys carry no user activation, so the real switch was not observed.
+
+2026-12-04, cleanup:
+- Debug instrumentation is dev-only. The production bundle has 0 matches for `__ambient` / `[ambient]` / `loops running`, and `window.__ambient` is undefined on the live site. Under `npm run dev` it still reports counters.
+- Starfield twinkle is done. Stars swell and flash at varied rates (0.6-7.5 rad/s), grow and flare warm or cool at the peak, and nearer stars get brief cross glints. Average brightness is above twinkle-off, so turning it on reads as livelier, not dimmer. Before/after screenshots were compared.
+- GitHub Pages deploy is done. The workflow run succeeded, and https://iangopen.github.io/screenbeauty/ serves the grid with 4 previews. Every panel animates, every request returns 200 (no 404s), and the console shows no errors or logs.
 
 ## Open
-- Pressing F and the Fullscreen button to actually enter fullscreen still needs a manual check with a real key press or click.
-- GitHub Pages must be set to "GitHub Actions" as the source (repo Settings > Pages) before the workflow can deploy. The live deploy has not been checked yet.
+- Fullscreen needs a manual check: press F and click the Fullscreen button with a real key press or click.
+- Reduced motion needs a real check: turn on the OS "reduce motion" / "show animations off" setting and confirm panels open paused. So far it has only been tested by stubbing `matchMedia`.
+- The workflow's actions (checkout@v4, setup-node@v4, configure-pages@v5, upload-pages-artifact@v3, deploy-pages@v4) target Node 20. GitHub warns they are being forced onto Node 24. Bump them when Node-24 majors are confirmed; for now this is a warning only.
 - In fullscreen, the browser takes the first Esc to exit fullscreen; a second Esc goes back to the grid.
-- Twinkle is a subtle effect; it could be made stronger.
 - Not in v1: audio-reactive panels, more panels, per-panel settings beyond on/off toggles, touch-specific controls.
