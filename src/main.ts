@@ -100,7 +100,7 @@ function openGrid(previous: string | null): () => void {
       img.src = previewFor(p, loadEffects(p));
       img.classList.add('ready');
     } catch (err) {
-      console.warn(`[ambient] preview failed for ${p.id}`, err);
+      console.warn(`Ambient Panels: preview failed for ${p.id}`, err);
     }
     timer = window.setTimeout(next, 0);
   };
@@ -119,7 +119,7 @@ function isFormField(target: EventTarget | null): boolean {
 }
 
 function toggleFullscreen(): void {
-  const warn = (err: unknown): void => console.warn('[ambient] fullscreen request failed', err);
+  const warn = (err: unknown): void => console.warn('Ambient Panels: fullscreen request failed', err);
   if (document.fullscreenElement) {
     document.exitFullscreen().catch(warn);
   } else if (document.fullscreenEnabled) {
